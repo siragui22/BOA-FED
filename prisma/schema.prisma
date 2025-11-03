@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  matricule     String   @unique
+  email         String?
+  password_hash String
+  first_login   Boolean  @default(true)
+  service_id    Int
+  role_id       Int
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  service       Service  @relation(fields: [service_id], references: [id])
+  role          Role     @relation(fields: [role_id], references: [id])
+  fiches        Fiche[]  @relation("Demandeur")
+  validations   WorkflowValidation[]
+
+  @@index([service_id, role_id])
+  @@index([matricule])
+  @@map("users")
+}
+
+model Service {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  code       String
+  created_at DateTime @default(now())
+
+  users      User[]
+
+  @@map("services")
+}
+
+model Role {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  created_at DateTime @default(now())
+
+  users      User[]
+
+  @@map("roles")
+}
+
+model Fournisseur {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  email      String?
+  telephone  String?
+  adresse    String?  @db.Text
+  created_at DateTime @default(now())
+
+  fiches     Fiche[]
+
+  @@map("fournisseurs")
+}
+
+model Categorie {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  label      String?
+  created_at DateTime @default(now())
+
+  fiches     Fiche[]
+
+  @@map("categories")
+}
+
+model Fiche {
+  id             Int          @id @default(autoincrement())
+  reference      String       @unique
+  demandeur_id   Int
+  fournisseur_id Int
+  categorie_id   Int
+  article        String
+  description    String?      @db.Text
+  quantite       Int?
+  prix_unitaire  Float?
+  montant_total  Float?
+  prix_ttc       Float?
+  statut_global  StatutGlobal @default(en_attente)
+  date_creation  DateTime
+  created_at     DateTime     @default(now())
+  updated_at     DateTime     @updatedAt
+
+  demandeur      User         @relation("Demandeur", fields: [demandeur_id], references: [id])
+  fournisseur    Fournisseur  @relation(fields: [fournisseur_id], references: [id])
+  categorie      Categorie    @relation(fields: [categorie_id], references: [id])
+  validations    WorkflowValidation[]
+  fichiers       FichierJoint[]
+
+  @@index([statut_global])
+  @@index([date_creation])
+  @@index([demandeur_id])
+  @@index([reference])
+  @@map("fiches")
+}
+
+model WorkflowValidation {
+  id            Int         @id @default(autoincrement())
+  fiche_id      Int
+  etape         Etape
+  validateur_id Int
+  statut_etape  StatutEtape @default(en_attente)
+  observation   String?     @db.Text
+  date_action   DateTime?
+  created_at    DateTime    @default(now())
+
+  fiche         Fiche @relation(fields: [fiche_id], references: [id])
+  validateur    User  @relation(fields: [validateur_id], references: [id])
+
+  @@index([fiche_id])
+  @@index([validateur_id])
+  @@index([etape, statut_etape])
+  @@map("workflow_validation")
+}
+
+model FichierJoint {
+  id             Int         @id @default(autoincrement())
+  fiche_id       Int
+  nom_fichier    String
+  chemin_fichier String
+  type_fichier   TypeFichier
+  created_at     DateTime    @default(now())
+
+  fiche          Fiche @relation(fields: [fiche_id], references: [id])
+
+  @@index([fiche_id])
+  @@map("fichiers_joints")
+}
+
+enum StatutGlobal {
+  en_attente
+  rejetee
+  validee
+  livree
+}
+
+enum Etape {
+  soumission
+  validation
+  livraison
+}
+
+enum StatutEtape {
+  en_attente
+  validee
+  rejetee
+}
+
+enum TypeFichier {
+  capture_mail
+  facture_pdf
+  fed_pdf
+}
